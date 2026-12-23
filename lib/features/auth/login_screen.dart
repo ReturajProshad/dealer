@@ -62,7 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     return AuthLayout(
-      icon: Icons.storefront_outlined,
+      icon: Icons.format_paint_outlined,
       title: 'Dealer login',
       subtitle: 'Log in to receive a one-time code on your mobile.',
       children: [

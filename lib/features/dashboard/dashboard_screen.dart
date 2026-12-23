@@ -5,33 +5,65 @@ import '../../core/format.dart';
 import '../../core/message_view.dart';
 import '../auth/auth_controller.dart';
 import '../orders/place_order_screen.dart';
+import '../products/product_results.dart';
+import '../products/products_provider.dart';
 import 'dashboard_controller.dart';
 import 'dashboard_skeleton.dart';
 import 'dealer_repository.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
-  Future<void> _placeOrder(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(_search.clear);
+  }
+
+  Future<void> _refresh() {
+    ref.invalidate(productsProvider);
+    return ref.read(dashboardProvider.notifier).load();
+  }
+
+  Future<void> _placeOrder() async {
     final order = await Navigator.of(
       context,
     ).push<Order>(MaterialPageRoute(builder: (_) => const PlaceOrderScreen()));
-    if (order == null || !context.mounted) return;
+    if (order == null || !mounted) return;
+    _clearSearch();
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Order ${order.id} placed')));
+        .showSnackBar(const SnackBar(content: Text('Order placed')));
     ref.read(dashboardProvider.notifier).load();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     // final username = ref.watch(authProvider.select((s) => s.username));
     final phone = ref.watch(authProvider.select((s) => s.phone));
     final state = ref.watch(dashboardProvider);
     final controller = ref.read(dashboardProvider.notifier);
     final isDemo = ref.watch(dealerRepositoryProvider) is FakeDealerRepository;
+    final itemCount = ref.watch(
+      cartProvider.select((c) => c.values.fold(0, (sum, q) => sum + q)),
+    );
+    // Load the products early so that search responds at once.
+    ref.listen(productsProvider, (_, _) {});
+    final query = _search.text.trim();
     final theme = Theme.of(context);
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,9 +90,25 @@ class DashboardScreen extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: switch (state) {
-            DashboardState(:final data?) => RefreshIndicator(
-              onRefresh: controller.load,
-              child: _DashboardContent(data: data, state: state),
+            DashboardState(:final data?) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: _SearchField(
+                    controller: _search,
+                    onChanged: () => setState(() {}),
+                    onClear: _clearSearch,
+                  ),
+                ),
+                Expanded(
+                  child: query.isEmpty
+                      ? RefreshIndicator(
+                          onRefresh: _refresh,
+                          child: _DashboardContent(data: data, state: state),
+                        )
+                      : ProductResults(query),
+                ),
+              ],
             ),
             DashboardState(error: LoadError.noInternet) => MessageView(
               icon: Icons.wifi_off,
@@ -85,13 +133,69 @@ class DashboardScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 688),
             child: FilledButton.icon(
-              onPressed: state.data == null
-                  ? null
-                  : () => _placeOrder(context, ref),
-              icon: const Icon(Icons.add_shopping_cart),
-              label: const Text('Place order'),
+              onPressed: state.data == null ? null : _placeOrder,
+              icon: Icon(
+                itemCount == 0
+                    ? Icons.add_shopping_cart
+                    : Icons.shopping_cart_checkout,
+              ),
+              label: Text(
+                itemCount == 0
+                    ? 'Place order'
+                    : 'Review order · ${plural(itemCount, 'item')}',
+              ),
             ),
           ),
+        ),
+      ),
+    );
+
+    // Back closes the search before leaving the app.
+    return PopScope(
+      canPop: query.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _clearSearch();
+      },
+      child: scaffold,
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TextField(
+      controller: controller,
+      onChanged: (_) => onChanged(),
+      textInputAction: TextInputAction.search,
+      autocorrect: false,
+      decoration: InputDecoration(
+        hintText: 'Search paints and shades',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: onClear,
+              ),
+        filled: true,
+        fillColor: colors.surfaceContainerHigh,
+        contentPadding: EdgeInsets.zero,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide.none,
         ),
       ),
     );
@@ -143,7 +247,7 @@ class _DashboardContent extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
         if (state.error case final error?) ...[
           _StaleBanner(
@@ -384,6 +488,7 @@ class _OrderRow extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
+    final itemCount = order.items.fold(0, (sum, item) => sum + item.quantity);
     final (label, icon, color) = switch (order.status) {
       OrderStatus.pending => ('Pending', Icons.schedule, colors.tertiary),
       OrderStatus.confirmed => (
@@ -415,16 +520,23 @@ class _OrderRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(order.id, style: theme.textTheme.titleSmall),
+                Text(
+                  order.items.length == 1
+                      ? order.items.first.name
+                      : '${order.items.first.name} '
+                            '+ ${order.items.length - 1} more',
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   '${formatDate(order.date)} · '
-                  '${plural(order.itemCount, 'item')}',
+                  '${plural(itemCount, 'item')}',
                   style: muted,
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [

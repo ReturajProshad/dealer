@@ -5,15 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum OrderStatus { pending, confirmed, shipped, delivered, cancelled }
 
+typedef OrderItem = ({String name, int quantity});
+
+/// [items] is never empty.
 typedef Order = ({
   String id,
   DateTime date,
-  int itemCount,
+  List<OrderItem> items,
   int total,
   OrderStatus status,
 });
 
-typedef Product = ({String id, String name, String unit, int price});
+/// [shade] is an ARGB colour for the swatch, and [pack] a size like "4 L can".
+typedef Product = ({String id, String name, String pack, int price, int shade});
 
 /// Amounts are in whole taka.
 class DashboardData {
@@ -79,10 +83,90 @@ class FakeDealerRepository implements DealerRepository {
   }
 
   static const _products = <Product>[
-    (id: 'p1', name: 'Sample product A', unit: 'carton', price: 2400),
-    (id: 'p2', name: 'Sample product B', unit: 'carton', price: 3150),
-    (id: 'p3', name: 'Sample product C', unit: 'bag', price: 1800),
-    (id: 'p4', name: 'Sample product D', unit: 'box', price: 950),
+    (
+      id: 'p1',
+      name: 'Exterior Emulsion Sky Blue',
+      pack: '18 L drum',
+      price: 9800,
+      shade: 0xFF6EB5E0,
+    ),
+    (
+      id: 'p2',
+      name: 'Exterior Emulsion Terracotta',
+      pack: '18 L drum',
+      price: 10200,
+      shade: 0xFFC4674A,
+    ),
+    (
+      id: 'p3',
+      name: 'Interior Emulsion Ivory White',
+      pack: '18 L drum',
+      price: 7600,
+      shade: 0xFFFFFFF0,
+    ),
+    (
+      id: 'p4',
+      name: 'Interior Emulsion Mint Green',
+      pack: '4 L can',
+      price: 1850,
+      shade: 0xFFA8DDB5,
+    ),
+    (
+      id: 'p5',
+      name: 'Interior Emulsion Lavender',
+      pack: '4 L can',
+      price: 1850,
+      shade: 0xFFB9A7DB,
+    ),
+    (
+      id: 'p6',
+      name: 'Gloss Enamel Signal Red',
+      pack: '4 L can',
+      price: 2400,
+      shade: 0xFFC1121F,
+    ),
+    (
+      id: 'p7',
+      name: 'Gloss Enamel Jet Black',
+      pack: '1 L can',
+      price: 620,
+      shade: 0xFF1A1A1A,
+    ),
+    (
+      id: 'p8',
+      name: 'Gloss Enamel Golden Yellow',
+      pack: '1 L can',
+      price: 650,
+      shade: 0xFFF2B705,
+    ),
+    (
+      id: 'p9',
+      name: 'Anti-Rust Primer Red Oxide',
+      pack: '4 L can',
+      price: 1700,
+      shade: 0xFF8A3324,
+    ),
+    (
+      id: 'p10',
+      name: 'Wall Primer White',
+      pack: '18 L drum',
+      price: 5200,
+      shade: 0xFFF5F5F5,
+    ),
+    (
+      id: 'p11',
+      name: 'Wall Putty White',
+      pack: '20 kg bag',
+      price: 1150,
+      shade: 0xFFEDEDE8,
+    ),
+    (
+      id: 'p12',
+      name: 'Wood Varnish Clear',
+      pack: '1 L can',
+      price: 780,
+      shade: 0xFFE8C48A,
+    ),
   ];
 
   static const _newDealer = DashboardData(
@@ -93,26 +177,37 @@ class FakeDealerRepository implements DealerRepository {
     recentOrders: [],
   );
 
+  static Order _order(
+    int id,
+    DateTime date,
+    Map<String, int> cart,
+    OrderStatus status,
+  ) {
+    final ordered = _products.where((p) => cart.containsKey(p.id));
+    return (
+      id: 'ORD-$id',
+      date: date,
+      items: [for (final p in ordered) (name: p.name, quantity: cart[p.id]!)],
+      total: ordered.fold(0, (sum, p) => sum + p.price * cart[p.id]!),
+      status: status,
+    );
+  }
+
   static DashboardData _sampleData() {
     final now = DateTime.now();
-    Order order(int id, int daysAgo, int items, int total, OrderStatus s) => (
-      id: 'ORD-$id',
-      date: now.subtract(Duration(days: daysAgo)),
-      itemCount: items,
-      total: total,
-      status: s,
-    );
+    Order order(int id, int daysAgo, Map<String, int> cart, OrderStatus s) =>
+        _order(id, now.subtract(Duration(days: daysAgo)), cart, s);
     return DashboardData(
       creditLimit: 500000,
       outstanding: 157500,
       overdue: 42000,
       overdueInvoices: 2,
       recentOrders: [
-        order(1042, 0, 12, 28800, OrderStatus.pending),
-        order(1041, 1, 8, 25200, OrderStatus.confirmed),
-        order(1039, 3, 20, 36000, OrderStatus.shipped),
-        order(1036, 6, 15, 47250, OrderStatus.delivered),
-        order(1031, 9, 4, 3800, OrderStatus.cancelled),
+        order(1042, 0, {'p1': 2, 'p10': 1}, OrderStatus.pending),
+        order(1041, 1, {'p6': 6}, OrderStatus.confirmed),
+        order(1039, 3, {'p3': 3, 'p4': 4, 'p11': 5}, OrderStatus.shipped),
+        order(1036, 6, {'p2': 4}, OrderStatus.delivered),
+        order(1031, 9, {'p12': 5}, OrderStatus.cancelled),
       ],
     );
   }
@@ -138,26 +233,19 @@ class FakeDealerRepository implements DealerRepository {
   @override
   Future<Order> placeOrder(Map<String, int> quantities) async {
     await _request();
-    var items = 0;
-    var total = 0;
-    for (final product in _products) {
-      final quantity = quantities[product.id] ?? 0;
-      items += quantity;
-      total += quantity * product.price;
-    }
-    if (total > _data.availableCredit) {
+    final order = _order(
+      _nextOrder,
+      DateTime.now(),
+      quantities,
+      OrderStatus.pending,
+    );
+    if (order.total > _data.availableCredit) {
       throw const OrderException('This order is over your available credit.');
     }
-    final order = (
-      id: 'ORD-${_nextOrder++}',
-      date: DateTime.now(),
-      itemCount: items,
-      total: total,
-      status: OrderStatus.pending,
-    );
+    _nextOrder++;
     _data = DashboardData(
       creditLimit: _data.creditLimit,
-      outstanding: _data.outstanding + total,
+      outstanding: _data.outstanding + order.total,
       overdue: _data.overdue,
       overdueInvoices: _data.overdueInvoices,
       recentOrders: [order, ..._data.recentOrders.take(4)],

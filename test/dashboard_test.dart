@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dealer/core/format.dart';
 import 'package:dealer/features/dashboard/dashboard_screen.dart';
 import 'package:dealer/features/dashboard/dashboard_skeleton.dart';
+import 'package:dealer/features/products/product_tile.dart';
 
 Future<void> openDashboard(WidgetTester tester) async {
   tester.view.physicalSize = const Size(360, 740);
@@ -93,36 +94,69 @@ void main() {
     expect(find.text('Tk 3,42,500'), findsOneWidget);
   });
 
-  testWidgets('placing an order updates the dashboard', (tester) async {
+  testWidgets('orders show product names instead of ids', (tester) async {
     await openDashboard(tester);
-    await tester.tap(find.text('Place order'));
+    expect(find.text('Exterior Emulsion Sky Blue + 1 more'), findsOneWidget);
+    expect(find.textContaining('ORD-'), findsNothing);
+  });
+
+  testWidgets('search, add to cart and order', (tester) async {
+    await openDashboard(tester);
+    await tester.enterText(find.byType(TextField), 'signal red');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add one Sample product A'));
-    await tester.tap(find.byTooltip('Add one Sample product A'));
-    await tester.pump();
+    expect(find.byType(ProductTile), findsOneWidget);
+    await tester.tap(find.byTooltip('Add Gloss Enamel Signal Red to cart'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add one Gloss Enamel Signal Red'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review order · 2 items'));
+    await tester.pumpAndSettle();
     expect(find.text('Tk 4,800'), findsOneWidget);
+    // Cart items come first.
+    expect(
+      tester.widget<ProductTile>(find.byType(ProductTile).first).product.name,
+      'Gloss Enamel Signal Red',
+    );
     await tester.tap(find.text('Confirm order'));
     await tester.pumpAndSettle();
-    expect(find.text('Order ORD-1043 placed'), findsOneWidget);
+    expect(find.text('Order placed'), findsOneWidget);
     // The dashboard refreshes behind the snack bar.
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(find.text('ORD-1043'), findsOneWidget);
     expect(find.text('Tk 3,37,700'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Place order'), findsOneWidget);
+  });
+
+  testWidgets('a misspelled search shows similar products', (tester) async {
+    await openDashboard(tester);
+    await tester.enterText(find.byType(TextField), 'primar');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Showing similar products'), findsOneWidget);
+    expect(find.text('Wall Primer White'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'zzzzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No products found'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Available credit'), findsOneWidget);
   });
 
   testWidgets('an order over the available credit is blocked', (tester) async {
     await openDashboard(tester);
     await tester.tap(find.text('Place order'));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 109; i++) {
-      await tester.tap(find.byTooltip('Add one Sample product B'));
+    await tester.tap(find.byTooltip('Add Exterior Emulsion Sky Blue to cart'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 34; i++) {
+      await tester.tap(find.byTooltip('Add one Exterior Emulsion Sky Blue'));
       await tester.pump();
     }
     expect(find.textContaining('Over your available credit'), findsOneWidget);
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
-      isFalse,
-    );
+    final confirm = find.widgetWithText(FilledButton, 'Confirm order');
+    expect(tester.widget<FilledButton>(confirm).enabled, isFalse);
   });
 }

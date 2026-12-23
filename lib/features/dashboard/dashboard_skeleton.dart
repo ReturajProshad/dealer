@@ -11,8 +11,10 @@ class DashboardSkeleton extends StatelessWidget {
       child: Shimmer(
         child: ListView(
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
+            const _Bone(height: 48, radius: 28),
+            const SizedBox(height: 16),
             const _Bone(height: 156, radius: 16),
             const SizedBox(height: 12),
             const Row(

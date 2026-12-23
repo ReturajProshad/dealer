@@ -2,16 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
-import '../../core/message_view.dart';
 import '../auth/auth_layout.dart';
 import '../dashboard/dashboard_controller.dart';
 import '../dashboard/dealer_repository.dart';
-
-final productsProvider = FutureProvider.autoDispose<List<Product>>(
-  (ref) => ref.watch(dealerRepositoryProvider).fetchProducts(),
-  // The screen has its own retry button.
-  retry: (_, _) => null,
-);
+import '../products/product_results.dart';
+import '../products/product_tile.dart';
+import '../products/products_provider.dart';
 
 /// Pops with the new [Order] once it has been placed.
 class PlaceOrderScreen extends ConsumerStatefulWidget {
@@ -22,8 +18,15 @@ class PlaceOrderScreen extends ConsumerStatefulWidget {
 }
 
 class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
-  final _quantities = <String, int>{};
+  /// Listed first. Fixed on opening so rows don't jump while editing.
+  late final Set<String> _initialCart;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialCart = ref.read(cartProvider).keys.toSet();
+  }
 
   Future<void> _submit() async {
     setState(() => _isSubmitting = true);
@@ -31,8 +34,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
     try {
       final order = await ref
           .read(dealerRepositoryProvider)
-          .placeOrder(Map.of(_quantities));
-      if (mounted) Navigator.of(context).pop(order);
+          .placeOrder(ref.read(cartProvider));
+      if (!mounted) return;
+      ref.read(cartProvider.notifier).clear();
+      Navigator.of(context).pop(order);
       return;
     } on OrderException catch (e) {
       error = e.message;
@@ -46,50 +51,33 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
   }
 
-  void _change(Product product, int by) => setState(() {
-    _quantities[product.id] = (_quantities[product.id] ?? 0) + by;
-  });
-
   @override
   Widget build(BuildContext context) {
-    final products = ref.watch(productsProvider);
     return PopScope(
       // Leaving mid-request would hide whether the order went through.
       canPop: !_isSubmitting,
       child: Scaffold(
         appBar: AppBar(title: const Text('Place order')),
-        body: products.when(
-          skipLoadingOnRefresh: false,
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) {
-            final offline = error is NoInternetException;
-            return MessageView(
-              icon: offline ? Icons.wifi_off : Icons.error_outline,
-              title: offline
-                  ? 'No internet connection'
-                  : "Couldn't load products",
-              message: offline
-                  ? 'Connect to the internet to place an order.'
-                  : 'Something went wrong. Please try again.',
-              onRetry: () => ref.invalidate(productsProvider),
-            );
-          },
-          data: _form,
-        ),
+        body: ProductsLoader(builder: _form),
       ),
     );
   }
 
   Widget _form(List<Product> products) {
     final theme = Theme.of(context);
+    final cart = ref.watch(cartProvider);
     final credit = ref.watch(
       dashboardProvider.select((s) => s.data?.availableCredit),
     );
     final total = products.fold(
       0,
-      (sum, p) => sum + p.price * (_quantities[p.id] ?? 0),
+      (sum, p) => sum + p.price * (cart[p.id] ?? 0),
     );
     final overCredit = credit != null && total > credit;
+    final sorted = [
+      ...products.where((p) => _initialCart.contains(p.id)),
+      ...products.where((p) => !_initialCart.contains(p.id)),
+    ];
 
     return Center(
       child: ConstrainedBox(
@@ -99,9 +87,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: products.length,
+                itemCount: sorted.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) => _productTile(products[i]),
+                itemBuilder: (_, i) =>
+                    ProductTile(sorted[i], enabled: !_isSubmitting),
               ),
             ),
             const Divider(height: 1),
@@ -152,35 +141,6 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _productTile(Product product) {
-    final quantity = _quantities[product.id] ?? 0;
-    return ListTile(
-      title: Text(product.name),
-      subtitle: Text('${formatMoney(product.price)} per ${product.unit}'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: 'Remove one ${product.name}',
-            icon: const Icon(Icons.remove_circle_outline),
-            onPressed: quantity == 0 || _isSubmitting
-                ? null
-                : () => _change(product, -1),
-          ),
-          SizedBox(
-            width: 32,
-            child: Text('$quantity', textAlign: TextAlign.center),
-          ),
-          IconButton(
-            tooltip: 'Add one ${product.name}',
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: _isSubmitting ? null : () => _change(product, 1),
-          ),
-        ],
       ),
     );
   }
