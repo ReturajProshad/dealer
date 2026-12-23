@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/otp_screen.dart';
+import 'features/auth/registration_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 
 void main() {
@@ -15,28 +16,13 @@ class DealerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Dealer',
-      debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      home: const AuthGate(),
-    );
+    return MaterialApp(title: 'Dealer', debugShowCheckedModeBanner: false, theme: _theme(Brightness.light), darkTheme: _theme(Brightness.dark), home: const AuthGate());
   }
 
   ThemeData _theme(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xFF00695C),
-      brightness: brightness,
-    ),
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-    ),
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00695C), brightness: brightness),
+    inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12)))),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52))),
   );
 }
 
@@ -51,9 +37,11 @@ class AuthGate extends ConsumerWidget {
       duration: const Duration(milliseconds: 250),
       child: switch (step) {
         AuthStep.login => const LoginScreen(),
+        AuthStep.register => const RegistrationScreen(),
         AuthStep.otp => const OtpScreen(),
         AuthStep.signedIn => const DashboardScreen(),
       },
     );
   }
 }
+//dealer name is rahman paint and hardware house,orders-> add status (PENDING_APPROVAL,INDELIVERY,DELIVERED,CANCELLED))

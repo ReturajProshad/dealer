@@ -9,6 +9,7 @@ class AuthLayout extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.onBack,
+    this.bottom,
   });
 
   final IconData icon;
@@ -16,6 +17,9 @@ class AuthLayout extends StatelessWidget {
   final String subtitle;
   final List<Widget> children;
   final VoidCallback? onBack;
+
+  /// Pinned to the bottom of the screen.
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +29,12 @@ class AuthLayout extends StatelessWidget {
       appBar: onBack == null
           ? null
           : AppBar(leading: BackButton(onPressed: onBack)),
+      bottomNavigationBar: bottom == null
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.all(16),
+              child: Center(heightFactor: 1, child: bottom),
+            ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

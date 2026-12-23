@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dealer/core/format.dart';
 import 'package:dealer/features/dashboard/dashboard_screen.dart';
 import 'package:dealer/features/dashboard/dashboard_skeleton.dart';
+import 'package:dealer/features/dashboard/dealer_repository.dart';
 import 'package:dealer/features/products/product_tile.dart';
 
 Future<void> openDashboard(WidgetTester tester) async {
@@ -12,7 +13,12 @@ Future<void> openDashboard(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    const ProviderScope(child: MaterialApp(home: DashboardScreen())),
+    ProviderScope(
+      overrides: [
+        dealerRepositoryProvider.overrideWith((ref) => FakeDealerRepository()),
+      ],
+      child: const MaterialApp(home: DashboardScreen()),
+    ),
   );
   await tester.pump();
   expect(find.byType(DashboardSkeleton), findsOneWidget);

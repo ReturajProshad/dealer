@@ -16,12 +16,21 @@ class RejectingRepository extends FakeAuthRepository {
 
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
-Future<void> submitLogin(WidgetTester tester) async {
+Future<void> submitLogin(
+  WidgetTester tester, {
+  String phone = '01700000001',
+}) async {
   // await tester.enterText(field('Username'), 'dealer1');
-  await tester.enterText(field('Mobile number'), '01712345678');
+  await tester.enterText(field('Mobile number'), phone);
   // await tester.enterText(field('Password'), 'secret');
   await tester.tap(find.text('Log in'));
   await tester.pumpAndSettle();
+}
+
+Future<void> openRegistration(WidgetTester tester) async {
+  await tester.tap(find.text('Not registered? Register here'));
+  await tester.pumpAndSettle();
+  expect(find.text('Register as a dealer'), findsOneWidget);
 }
 
 Future<void> openOtp(WidgetTester tester) async {
@@ -76,7 +85,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
     // expect(find.text('Welcome, dealer1'), findsOneWidget);
-    expect(find.text('Signed in as 01712345678'), findsOneWidget);
+    expect(find.text('Signed in as 01700000001'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
@@ -113,11 +122,87 @@ void main() {
     await openOtp(tester);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.text('01712345678'), findsOneWidget);
+    expect(find.text('01700000001'), findsOneWidget);
     // expect(find.text('dealer1'), findsOneWidget);
     // expect(
     //   tester.widget<TextFormField>(field('Password')).controller!.text,
     //   isEmpty,
     // );
+  });
+
+  testWidgets('the registered dealer can log in with a country code', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await submitLogin(tester, phone: '+8801700000001');
+    expect(find.text('Verify your number'), findsOneWidget);
+  });
+
+  testWidgets('an unregistered number shows a toast and stays on login', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await submitLogin(tester, phone: '01812345678');
+    expect(find.text('This number is not registered.'), findsOneWidget);
+    expect(find.text('Dealer login'), findsOneWidget);
+  });
+
+  testWidgets('a registered number cannot register again', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await openRegistration(tester);
+    await tester.enterText(field('Mobile number'), '01700000001');
+    await tester.enterText(field('Your name'), 'Test Dealer');
+    await tester.enterText(field('Shop name'), 'Test Paints');
+    await tester.enterText(field('Shop address'), 'Dhaka');
+    final submit = find.text('Register and send OTP');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('already registered'), findsOneWidget);
+  });
+
+  testWidgets('registering a number opens a new dashboard', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await submitLogin(tester, phone: '01812345678');
+    await openRegistration(tester);
+    expect(find.text('This number is not registered.'), findsNothing);
+    expect(find.text('01812345678'), findsOneWidget);
+
+    final submit = find.text('Register and send OTP');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your name'), findsOneWidget);
+    expect(find.text('Enter your shop name'), findsOneWidget);
+    expect(find.text('Enter your shop address'), findsOneWidget);
+
+    await tester.enterText(field('Your name'), 'Test Dealer');
+    await tester.enterText(field('Shop name'), 'Test Paints');
+    await tester.enterText(field('Shop address'), 'Dhaka');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your number'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pumpAndSettle();
+    expect(find.text('Signed in as 01812345678'), findsOneWidget);
+    expect(find.text('No orders yet'), findsOneWidget);
+
+    // The number is now registered, so logging in again skips registration.
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    await submitLogin(tester, phone: '01812345678');
+    expect(find.text('Verify your number'), findsOneWidget);
+  });
+
+  testWidgets('back from registration keeps the mobile number', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await submitLogin(tester, phone: '01812345678');
+    await openRegistration(tester);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Dealer login'), findsOneWidget);
+    expect(find.text('01812345678'), findsOneWidget);
   });
 }

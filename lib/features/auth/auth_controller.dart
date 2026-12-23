@@ -7,7 +7,7 @@ import 'auth_repository.dart';
 const otpLength = 6;
 const resendDelaySeconds = 30;
 
-enum AuthStep { login, otp, signedIn }
+enum AuthStep { login, register, otp, signedIn }
 
 class AuthState {
   const AuthState({
@@ -60,22 +60,59 @@ class AuthController extends Notifier<AuthState> {
     return const AuthState();
   }
 
+  /// Returns false when [phone] has no account. Other failures are reported in
+  /// [AuthState.error].
+  ///
   /// The password is only passed on, never kept in [AuthState].
-  Future<void> login({
+  Future<bool> login({
     required String phone,
     // Optional while these fields are commented out on the login screen.
     String username = '',
     String password = '',
+  }) async {
+    var isRegistered = true;
+    await _run(() async {
+      try {
+        await ref
+            .read(authRepositoryProvider)
+            .login(username: username, phone: phone, password: password);
+      } on NotRegisteredException {
+        isRegistered = false;
+        return;
+      }
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        step: AuthStep.otp,
+        username: username,
+        phone: phone,
+      );
+      _startResendTimer();
+    });
+    return isRegistered;
+  }
+
+  /// Opens the registration screen with [phone] filled in.
+  void startRegistration(String phone) {
+    if (state.isLoading) return;
+    state = AuthState(step: AuthStep.register, phone: phone);
+  }
+
+  Future<void> register({
+    required String phone,
+    required String name,
+    required String shopName,
+    required String address,
   }) => _run(() async {
     await ref
         .read(authRepositoryProvider)
-        .login(username: username, phone: phone, password: password);
+        .register(
+          phone: phone,
+          name: name,
+          shopName: shopName,
+          address: address,
+        );
     if (!ref.mounted) return;
-    state = state.copyWith(
-      step: AuthStep.otp,
-      username: username,
-      phone: phone,
-    );
+    state = state.copyWith(step: AuthStep.otp, phone: phone);
     _startResendTimer();
   });
 

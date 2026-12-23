@@ -6,14 +6,30 @@ class AuthException implements Exception {
   final String message;
 }
 
+/// Thrown by [AuthRepository.login] when the number has no account.
+class NotRegisteredException implements Exception {
+  const NotRegisteredException();
+}
+
 abstract interface class AuthRepository {
   /// Checks the credentials and sends a code to [phone].
   ///
-  /// Throws [AuthException] when the credentials are rejected.
+  /// Throws [NotRegisteredException] when [phone] has no account, and
+  /// [AuthException] when the credentials are rejected.
   Future<void> login({
     required String username,
     required String phone,
     required String password,
+  });
+
+  /// Creates a dealer account and sends a code to [phone].
+  ///
+  /// Throws [AuthException] when [phone] already has an account.
+  Future<void> register({
+    required String phone,
+    required String name,
+    required String shopName,
+    required String address,
   });
 
   Future<void> resendOtp(String phone);
@@ -22,17 +38,47 @@ abstract interface class AuthRepository {
   Future<void> verifyOtp(String phone, String code);
 }
 
-/// Stand-in until there is a backend. It accepts any credentials, sends no
-/// SMS and only checks for [demoCode], so it must be replaced before release.
+/// Stand-in until there is a backend. Only [demoDealer] is registered, plus
+/// anyone who registers until the app restarts. It sends no SMS and accepts
+/// [demoCode] for every number, so it must be replaced before release.
 class FakeAuthRepository implements AuthRepository {
   static const demoCode = '123456';
+  static const demoDealer = '01700000001';
+
+  final _registered = {demoDealer};
+
+  static bool isDemoDealer(String phone) => _local(phone) == demoDealer;
+
+  /// Treats +8801..., 8801... and 01... as the same number.
+  static String _local(String phone) =>
+      phone.replaceFirst(RegExp(r'^\+?88(?=0)'), '');
 
   @override
   Future<void> login({
     required String username,
     required String phone,
     required String password,
-  }) => Future.delayed(const Duration(milliseconds: 800));
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (!_registered.contains(_local(phone))) {
+      throw const NotRegisteredException();
+    }
+  }
+
+  @override
+  Future<void> register({
+    required String phone,
+    required String name,
+    required String shopName,
+    required String address,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (!_registered.add(_local(phone))) {
+      throw const AuthException(
+        'This number is already registered. Go back and log in.',
+      );
+    }
+  }
 
   @override
   Future<void> resendOtp(String phone) =>

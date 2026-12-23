@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_controller.dart';
 import 'auth_layout.dart';
+import 'auth_repository.dart';
+import 'phone_field.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -38,24 +39,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   // String? _validateUsername(String? value) =>
   //     (value ?? '').trim().isEmpty ? 'Enter your username' : null;
 
-  String? _validatePhone(String? value) =>
-      RegExp(r'^\+?\d{10,15}$').hasMatch(value ?? '')
-      ? null
-      : 'Enter a valid mobile number';
-
   // String? _validatePassword(String? value) =>
   //     (value ?? '').isEmpty ? 'Enter your password' : null;
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      ref
-          .read(authProvider.notifier)
-          .login(
-            // username: _username.text.trim(),
-            phone: _phone.text,
-            // password: _password.text,
-          );
-    }
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    // Hide the keyboard so the message and register button are visible.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final isRegistered = await ref
+        .read(authProvider.notifier)
+        .login(
+          // username: _username.text.trim(),
+          phone: _phone.text,
+          // password: _password.text,
+        );
+    if (isRegistered || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('This number is not registered.'),
+        ),
+      );
+  }
+
+  void _register() {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ref.read(authProvider.notifier).startRegistration(_phone.text);
   }
 
   @override
@@ -65,6 +76,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       icon: Icons.format_paint_outlined,
       title: 'Dealer login',
       subtitle: 'Log in to receive a one-time code on your mobile.',
+      bottom: TextButton(
+        onPressed: auth.isLoading ? null : _register,
+        child: const Text('Not registered? Register here'),
+      ),
       children: [
         Form(
           key: _formKey,
@@ -84,22 +99,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 //   validator: _validateUsername,
                 // ),
                 // const SizedBox(height: 16),
-                TextFormField(
+                PhoneField(
                   controller: _phone,
                   enabled: !auth.isLoading,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d+]')),
-                    LengthLimitingTextInputFormatter(16),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Mobile number',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  validator: _validatePhone,
-                  onFieldSubmitted: (_) => _submit(),
+                  onSubmitted: _submit,
                 ),
                 // const SizedBox(height: 16),
                 // TextFormField(
@@ -145,6 +148,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           isLoading: auth.isLoading,
           onPressed: _submit,
         ),
+        if (ref.watch(authRepositoryProvider) is FakeAuthRepository) ...[
+          const SizedBox(height: 16),
+          const Text(
+            'Demo mode: registered dealer is ${FakeAuthRepository.demoDealer}',
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

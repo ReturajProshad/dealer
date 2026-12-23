@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_controller.dart';
+import '../auth/auth_repository.dart';
+
 enum OrderStatus { pending, confirmed, shipped, delivered, cancelled }
 
 typedef OrderItem = ({String name, int quantity});
@@ -64,7 +67,10 @@ abstract interface class DealerRepository {
 
 /// Return your real implementation here to connect a backend.
 final dealerRepositoryProvider = Provider.autoDispose<DealerRepository>(
-  (ref) => FakeDealerRepository(),
+  // Read once: the dashboard recreates this for each login.
+  (ref) => FakeDealerRepository(
+    isNewDealer: !FakeAuthRepository.isDemoDealer(ref.read(authProvider).phone),
+  ),
 );
 
 /// Situations the demo can imitate, for previewing the dashboard's states.
@@ -72,8 +78,11 @@ enum DemoScenario { normal, loading, empty, offline }
 
 /// Sample data held in memory until there is a backend.
 class FakeDealerRepository implements DealerRepository {
+  FakeDealerRepository({bool isNewDealer = false})
+    : _data = isNewDealer ? _newDealer : _sampleData();
+
   DemoScenario _scenario = DemoScenario.normal;
-  DashboardData _data = _sampleData();
+  DashboardData _data;
   int _nextOrder = 1043;
 
   set scenario(DemoScenario value) {
