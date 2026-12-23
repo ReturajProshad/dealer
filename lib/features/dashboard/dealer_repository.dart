@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_repository.dart';
 
-enum OrderStatus { pending, confirmed, shipped, delivered, cancelled }
+enum OrderStatus { pendingApproval, inDelivery, delivered, cancelled }
 
 typedef OrderItem = ({String name, int quantity});
 
@@ -212,9 +212,9 @@ class FakeDealerRepository implements DealerRepository {
       overdue: 42000,
       overdueInvoices: 2,
       recentOrders: [
-        order(1042, 0, {'p1': 2, 'p10': 1}, OrderStatus.pending),
-        order(1041, 1, {'p6': 6}, OrderStatus.confirmed),
-        order(1039, 3, {'p3': 3, 'p4': 4, 'p11': 5}, OrderStatus.shipped),
+        order(1042, 0, {'p1': 2, 'p10': 1}, OrderStatus.pendingApproval),
+        order(1041, 1, {'p6': 6}, OrderStatus.inDelivery),
+        order(1039, 3, {'p3': 3, 'p4': 4, 'p11': 5}, OrderStatus.delivered),
         order(1036, 6, {'p2': 4}, OrderStatus.delivered),
         order(1031, 9, {'p12': 5}, OrderStatus.cancelled),
       ],
@@ -246,7 +246,7 @@ class FakeDealerRepository implements DealerRepository {
       _nextOrder,
       DateTime.now(),
       quantities,
-      OrderStatus.pending,
+      OrderStatus.pendingApproval,
     );
     if (order.total > _data.availableCredit) {
       throw const OrderException('This order is over your available credit.');

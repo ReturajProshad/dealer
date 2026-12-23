@@ -86,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     // expect(find.text('Welcome, dealer1'), findsOneWidget);
     expect(find.text('Signed in as 01700000001'), findsOneWidget);
+    expect(find.text('Rahman Paint and Hardware House'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
@@ -187,6 +188,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
     expect(find.text('Signed in as 01812345678'), findsOneWidget);
+    expect(find.text('Test Paints'), findsOneWidget);
     expect(find.text('No orders yet'), findsOneWidget);
 
     // The number is now registered, so logging in again skips registration.

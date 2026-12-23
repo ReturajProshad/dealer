@@ -61,8 +61,13 @@ void main() {
     expect(find.text('2 invoices past due'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -600));
     await tester.pumpAndSettle();
-    for (final status in ['Pending', 'Shipped', 'Delivered', 'Cancelled']) {
-      expect(find.text(status), findsOneWidget);
+    for (final status in [
+      'Pending approval',
+      'In delivery',
+      'Delivered',
+      'Cancelled',
+    ]) {
+      expect(find.text(status), findsAtLeast(1));
     }
   });
 

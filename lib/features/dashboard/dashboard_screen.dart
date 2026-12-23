@@ -51,7 +51,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     // final username = ref.watch(authProvider.select((s) => s.username));
-    final phone = ref.watch(authProvider.select((s) => s.phone));
+    final (phone, dealerName) = ref.watch(
+      authProvider.select((s) => (s.phone, s.dealerName)),
+    );
     final state = ref.watch(dashboardProvider);
     final controller = ref.read(dashboardProvider.notifier);
     final isDemo = ref.watch(dealerRepositoryProvider) is FakeDealerRepository;
@@ -65,10 +67,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final scaffold = Scaffold(
       appBar: AppBar(
+        // Room for a long shop name on two lines.
+        toolbarHeight: 80,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Dashboard'),
+            Text(
+              dealerName.isEmpty ? 'Dashboard' : dealerName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium,
+            ),
             Text(
               'Signed in as $phone',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -490,14 +499,13 @@ class _OrderRow extends StatelessWidget {
     );
     final itemCount = order.items.fold(0, (sum, item) => sum + item.quantity);
     final (label, icon, color) = switch (order.status) {
-      OrderStatus.pending => ('Pending', Icons.schedule, colors.tertiary),
-      OrderStatus.confirmed => (
-        'Confirmed',
-        Icons.thumb_up_outlined,
-        colors.secondary,
+      OrderStatus.pendingApproval => (
+        'Pending approval',
+        Icons.schedule,
+        colors.tertiary,
       ),
-      OrderStatus.shipped => (
-        'Shipped',
+      OrderStatus.inDelivery => (
+        'In delivery',
         Icons.local_shipping_outlined,
         colors.secondary,
       ),

@@ -14,6 +14,7 @@ class AuthState {
     this.step = AuthStep.login,
     this.username = '',
     this.phone = '',
+    this.dealerName = '',
     this.isLoading = false,
     this.error,
     this.resendIn = 0,
@@ -22,6 +23,9 @@ class AuthState {
   final AuthStep step;
   final String username;
   final String phone;
+
+  /// The shop name, known once signed in.
+  final String dealerName;
   final bool isLoading;
   final String? error;
 
@@ -33,6 +37,7 @@ class AuthState {
     AuthStep? step,
     String? username,
     String? phone,
+    String? dealerName,
     bool? isLoading,
     String? error,
     bool keepError = false,
@@ -41,6 +46,7 @@ class AuthState {
     step: step ?? this.step,
     username: username ?? this.username,
     phone: phone ?? this.phone,
+    dealerName: dealerName ?? this.dealerName,
     isLoading: isLoading ?? this.isLoading,
     error: error ?? (keepError ? this.error : null),
     resendIn: resendIn ?? this.resendIn,
@@ -126,10 +132,12 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> verifyOtp(String code) => _run(() async {
-    await ref.read(authRepositoryProvider).verifyOtp(state.phone, code);
+    final dealerName = await ref
+        .read(authRepositoryProvider)
+        .verifyOtp(state.phone, code);
     if (!ref.mounted) return;
     _timer?.cancel();
-    state = state.copyWith(step: AuthStep.signedIn);
+    state = state.copyWith(step: AuthStep.signedIn, dealerName: dealerName);
   });
 
   void backToLogin() {

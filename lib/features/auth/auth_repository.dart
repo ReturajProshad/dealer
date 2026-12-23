@@ -34,8 +34,10 @@ abstract interface class AuthRepository {
 
   Future<void> resendOtp(String phone);
 
+  /// Returns the dealer's shop name.
+  ///
   /// Throws [AuthException] when the code is wrong or expired.
-  Future<void> verifyOtp(String phone, String code);
+  Future<String> verifyOtp(String phone, String code);
 }
 
 /// Stand-in until there is a backend. Only [demoDealer] is registered, plus
@@ -45,7 +47,8 @@ class FakeAuthRepository implements AuthRepository {
   static const demoCode = '123456';
   static const demoDealer = '01700000001';
 
-  final _registered = {demoDealer};
+  /// Maps registered numbers to shop names.
+  final _dealers = {demoDealer: 'Rahman Paint and Hardware House'};
 
   static bool isDemoDealer(String phone) => _local(phone) == demoDealer;
 
@@ -60,7 +63,7 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (!_registered.contains(_local(phone))) {
+    if (!_dealers.containsKey(_local(phone))) {
       throw const NotRegisteredException();
     }
   }
@@ -73,11 +76,12 @@ class FakeAuthRepository implements AuthRepository {
     required String address,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (!_registered.add(_local(phone))) {
+    if (_dealers.containsKey(_local(phone))) {
       throw const AuthException(
         'This number is already registered. Go back and log in.',
       );
     }
+    _dealers[_local(phone)] = shopName;
   }
 
   @override
@@ -85,11 +89,12 @@ class FakeAuthRepository implements AuthRepository {
       Future.delayed(const Duration(milliseconds: 800));
 
   @override
-  Future<void> verifyOtp(String phone, String code) async {
+  Future<String> verifyOtp(String phone, String code) async {
     await Future.delayed(const Duration(milliseconds: 800));
     if (code != demoCode) {
       throw const AuthException('Incorrect code. Please try again.');
     }
+    return _dealers[_local(phone)]!;
   }
 }
 
