@@ -62,9 +62,10 @@ class AuthController extends Notifier<AuthState> {
 
   /// The password is only passed on, never kept in [AuthState].
   Future<void> login({
-    required String username,
     required String phone,
-    required String password,
+    // Optional while these fields are commented out on the login screen.
+    String username = '',
+    String password = '',
   }) => _run(() async {
     await ref
         .read(authRepositoryProvider)

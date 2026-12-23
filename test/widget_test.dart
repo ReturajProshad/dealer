@@ -17,9 +17,9 @@ class RejectingRepository extends FakeAuthRepository {
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
 Future<void> submitLogin(WidgetTester tester) async {
-  await tester.enterText(field('Username'), 'dealer1');
+  // await tester.enterText(field('Username'), 'dealer1');
   await tester.enterText(field('Mobile number'), '01712345678');
-  await tester.enterText(field('Password'), 'secret');
+  // await tester.enterText(field('Password'), 'secret');
   await tester.tap(find.text('Log in'));
   await tester.pumpAndSettle();
 }
@@ -34,16 +34,14 @@ Future<void> openOtp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('requires username, valid mobile number and password', (
-    tester,
-  ) async {
+  testWidgets('requires a valid mobile number', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DealerApp()));
     await tester.enterText(field('Mobile number'), '123');
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter your username'), findsOneWidget);
+    // expect(find.text('Enter your username'), findsOneWidget);
     expect(find.text('Enter a valid mobile number'), findsOneWidget);
-    expect(find.text('Enter your password'), findsOneWidget);
+    // expect(find.text('Enter your password'), findsOneWidget);
   });
 
   testWidgets('rejected credentials stay on login with an error', (
@@ -62,22 +60,22 @@ void main() {
     expect(find.text('Dealer login'), findsOneWidget);
   });
 
-  testWidgets('password can be shown and hidden', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
-    bool hidden() => tester
-        .widget<TextField>(find.widgetWithText(TextField, 'Password'))
-        .obscureText;
-    expect(hidden(), isTrue);
-    await tester.tap(find.byTooltip('Show password'));
-    await tester.pump();
-    expect(hidden(), isFalse);
-  });
+  // testWidgets('password can be shown and hidden', (tester) async {
+  //   await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+  //   bool hidden() => tester
+  //       .widget<TextField>(find.widgetWithText(TextField, 'Password'))
+  //       .obscureText;
+  //   expect(hidden(), isTrue);
+  //   await tester.tap(find.byTooltip('Show password'));
+  //   await tester.pump();
+  //   expect(hidden(), isFalse);
+  // });
 
   testWidgets('correct code opens the dashboard, then log out', (tester) async {
     await openOtp(tester);
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
-    expect(find.text('Welcome, dealer1'), findsOneWidget);
+    // expect(find.text('Welcome, dealer1'), findsOneWidget);
     expect(find.text('Signed in as 01712345678'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Log out'));
@@ -109,17 +107,17 @@ void main() {
     expect(find.textContaining('Resend code in'), findsOneWidget);
   });
 
-  testWidgets('back returns to the login screen keeping all but the password', (
+  testWidgets('back returns to the login screen keeping the mobile number', (
     tester,
   ) async {
     await openOtp(tester);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('01712345678'), findsOneWidget);
-    expect(find.text('dealer1'), findsOneWidget);
-    expect(
-      tester.widget<TextFormField>(field('Password')).controller!.text,
-      isEmpty,
-    );
+    // expect(find.text('dealer1'), findsOneWidget);
+    // expect(
+    //   tester.widget<TextFormField>(field('Password')).controller!.text,
+    //   isEmpty,
+    // );
   });
 }

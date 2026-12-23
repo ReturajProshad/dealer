@@ -111,3 +111,5 @@ class _OtpInputState extends State<OtpInput> {
     );
   }
 }
+//////available credit,outstanding balance,overdueanounts,recentorders with their status, and a clear way to place the order.
+///show how dashboard looks while loading(shimmer loading) and empty state,and when there is no internet 
