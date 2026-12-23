@@ -81,3 +81,6 @@ int? _distanceToName(String word, List<String> nameWords) {
   }
   return best;
 }
+
+
+//01700000001 dealer and other are not registered user .. so use this number for dealer and if the user is not registered goto registration screen
