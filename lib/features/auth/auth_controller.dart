@@ -7,11 +7,12 @@ import 'auth_repository.dart';
 const otpLength = 6;
 const resendDelaySeconds = 30;
 
-enum AuthStep { phone, otp, signedIn }
+enum AuthStep { login, otp, signedIn }
 
 class AuthState {
   const AuthState({
-    this.step = AuthStep.phone,
+    this.step = AuthStep.login,
+    this.username = '',
     this.phone = '',
     this.isLoading = false,
     this.error,
@@ -19,6 +20,7 @@ class AuthState {
   });
 
   final AuthStep step;
+  final String username;
   final String phone;
   final bool isLoading;
   final String? error;
@@ -29,6 +31,7 @@ class AuthState {
   /// [error] is cleared unless [keepError] is set or a new one is given.
   AuthState copyWith({
     AuthStep? step,
+    String? username,
     String? phone,
     bool? isLoading,
     String? error,
@@ -36,6 +39,7 @@ class AuthState {
     int? resendIn,
   }) => AuthState(
     step: step ?? this.step,
+    username: username ?? this.username,
     phone: phone ?? this.phone,
     isLoading: isLoading ?? this.isLoading,
     error: error ?? (keepError ? this.error : null),
@@ -56,16 +60,31 @@ class AuthController extends Notifier<AuthState> {
     return const AuthState();
   }
 
-  Future<void> sendOtp(String phone) => _run(() async {
-    await ref.read(authRepositoryProvider).sendOtp(phone);
+  /// The password is only passed on, never kept in [AuthState].
+  Future<void> login({
+    required String username,
+    required String phone,
+    required String password,
+  }) => _run(() async {
+    await ref
+        .read(authRepositoryProvider)
+        .login(username: username, phone: phone, password: password);
     if (!ref.mounted) return;
-    state = state.copyWith(step: AuthStep.otp, phone: phone);
+    state = state.copyWith(
+      step: AuthStep.otp,
+      username: username,
+      phone: phone,
+    );
     _startResendTimer();
   });
 
   Future<void> resendOtp() async {
     if (state.resendIn > 0) return;
-    await sendOtp(state.phone);
+    await _run(() async {
+      await ref.read(authRepositoryProvider).resendOtp(state.phone);
+      if (!ref.mounted) return;
+      _startResendTimer();
+    });
   }
 
   Future<void> verifyOtp(String code) => _run(() async {
@@ -75,10 +94,10 @@ class AuthController extends Notifier<AuthState> {
     state = state.copyWith(step: AuthStep.signedIn);
   });
 
-  void changeNumber() {
+  void backToLogin() {
     if (state.isLoading) return;
     _timer?.cancel();
-    state = AuthState(phone: state.phone);
+    state = AuthState(username: state.username, phone: state.phone);
   }
 
   void signOut() {

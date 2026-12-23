@@ -14,22 +14,47 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final _phone = TextEditingController(text: ref.read(authProvider).phone);
+  late final TextEditingController _username;
+  late final TextEditingController _phone;
+  final _password = TextEditingController();
+  bool _hidePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = ref.read(authProvider);
+    _username = TextEditingController(text: auth.username);
+    _phone = TextEditingController(text: auth.phone);
+  }
 
   @override
   void dispose() {
+    _username.dispose();
     _phone.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  String? _validate(String? value) =>
+  String? _validateUsername(String? value) =>
+      (value ?? '').trim().isEmpty ? 'Enter your username' : null;
+
+  String? _validatePhone(String? value) =>
       RegExp(r'^\+?\d{10,15}$').hasMatch(value ?? '')
       ? null
       : 'Enter a valid mobile number';
 
+  String? _validatePassword(String? value) =>
+      (value ?? '').isEmpty ? 'Enter your password' : null;
+
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      ref.read(authProvider.notifier).sendOtp(_phone.text);
+      ref
+          .read(authProvider.notifier)
+          .login(
+            username: _username.text.trim(),
+            phone: _phone.text,
+            password: _password.text,
+          );
     }
   }
 
@@ -39,32 +64,83 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthLayout(
       icon: Icons.storefront_outlined,
       title: 'Dealer login',
-      subtitle: 'Enter your mobile number to receive a one-time code.',
+      subtitle: 'Log in to receive a one-time code on your mobile.',
       children: [
         Form(
           key: _formKey,
-          child: TextFormField(
-            controller: _phone,
-            enabled: !auth.isLoading,
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.telephoneNumber],
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[\d+]')),
-              LengthLimitingTextInputFormatter(16),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Mobile number',
-              prefixIcon: const Icon(Icons.phone_outlined),
-              errorText: auth.error,
+          child: AutofillGroup(
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: _username,
+                  enabled: !auth.isLoading,
+                  textInputAction: TextInputAction.next,
+                  autocorrect: false,
+                  autofillHints: const [AutofillHints.username],
+                  decoration: const InputDecoration(
+                    labelText: 'Username',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: _validateUsername,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _phone,
+                  enabled: !auth.isLoading,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[\d+]')),
+                    LengthLimitingTextInputFormatter(16),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Mobile number',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                  validator: _validatePhone,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _password,
+                  enabled: !auth.isLoading,
+                  obscureText: _hidePassword,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      tooltip: _hidePassword
+                          ? 'Show password'
+                          : 'Hide password',
+                      icon: Icon(
+                        _hidePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () =>
+                          setState(() => _hidePassword = !_hidePassword),
+                    ),
+                  ),
+                  validator: _validatePassword,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+              ],
             ),
-            validator: _validate,
-            onFieldSubmitted: (_) => _submit(),
           ),
         ),
+        if (auth.error case final error?) ...[
+          const SizedBox(height: 12),
+          Text(
+            error,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
         const SizedBox(height: 24),
         LoadingButton(
-          label: 'Send OTP',
+          label: 'Log in',
           isLoading: auth.isLoading,
           onPressed: _submit,
         ),

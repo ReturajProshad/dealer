@@ -20,7 +20,9 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = ref.watch(authProvider.select((s) => s.phone));
+    final (username, phone) = ref.watch(
+      authProvider.select((s) => (s.username, s.phone)),
+    );
     final stats = ref.watch(dashboardStatsProvider);
     final theme = Theme.of(context);
 
@@ -39,7 +41,7 @@ class DashboardScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Welcome', style: theme.textTheme.headlineSmall),
+            Text('Welcome, $username', style: theme.textTheme.headlineSmall),
             Text('Signed in as $phone', style: theme.textTheme.bodyMedium),
             const SizedBox(height: 24),
             Text('Overview (sample data)', style: theme.textTheme.titleMedium),

@@ -39,13 +39,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) controller.changeNumber();
+        if (!didPop) controller.backToLogin();
       },
       child: AuthLayout(
         icon: Icons.sms_outlined,
         title: 'Verify your number',
         subtitle: 'Enter the $otpLength-digit code sent to ${auth.phone}',
-        onBack: auth.isLoading ? null : controller.changeNumber,
+        onBack: auth.isLoading ? null : controller.backToLogin,
         children: [
           OtpInput(
             controller: _code,

@@ -50,7 +50,7 @@ class AuthGate extends ConsumerWidget {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       child: switch (step) {
-        AuthStep.phone => const LoginScreen(),
+        AuthStep.login => const LoginScreen(),
         AuthStep.otp => const OtpScreen(),
         AuthStep.signedIn => const DashboardScreen(),
       },
