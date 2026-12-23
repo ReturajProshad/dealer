@@ -4,73 +4,60 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../dashboard/dealer_repository.dart';
 import 'products_provider.dart';
+import 'quantity_stepper.dart';
 
 /// A product with its shade, price and cart controls.
 class ProductTile extends ConsumerWidget {
-  const ProductTile(this.product, {super.key, this.enabled = true});
+  const ProductTile(this.product, {super.key});
 
   final Product product;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
-    final quantity = ref.watch(cartProvider.select((c) => c[product.id] ?? 0));
-    final cart = ref.read(cartProvider.notifier);
-
-    void add() {
-      // Hide the keyboard so the review button becomes visible.
-      FocusManager.instance.primaryFocus?.unfocus();
-      cart.add(product);
-    }
-
+    final inCart = ref.watch(
+      cartProvider.select((c) => c.containsKey(product.id)),
+    );
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Color(product.shade),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colors.outlineVariant),
-        ),
-      ),
+      leading: ShadeSwatch(product.shade),
       title: Text(product.name),
       subtitle: Text('${formatMoney(product.price)} · ${product.pack}'),
-      trailing: quantity == 0
-          ? Tooltip(
+      trailing: inCart
+          ? QuantityStepper(product)
+          : Tooltip(
               message: 'Add ${product.name} to cart',
               child: FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
-                onPressed: enabled ? add : null,
+                onPressed: () {
+                  // Hide the keyboard so the cart button becomes visible.
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  ref.read(cartProvider.notifier).add(product);
+                },
                 icon: const Icon(Icons.add_shopping_cart, size: 18),
                 label: const Text('Add'),
               ),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Remove one ${product.name}',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: enabled ? () => cart.remove(product) : null,
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  child: Text('$quantity', textAlign: TextAlign.center),
-                ),
-                IconButton(
-                  tooltip: 'Add one ${product.name}',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: enabled ? add : null,
-                ),
-              ],
             ),
     );
   }
+}
+
+/// Square sample of a paint shade, given as an ARGB colour.
+class ShadeSwatch extends StatelessWidget {
+  const ShadeSwatch(this.shade, {super.key});
+
+  final int shade;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: Color(shade),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+  );
 }

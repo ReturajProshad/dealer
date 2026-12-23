@@ -19,6 +19,13 @@ typedef Order = ({
   OrderStatus status,
 });
 
+/// Optional extras. A null [deliveryDate] means as soon as possible.
+typedef OrderDetails = ({
+  DateTime? deliveryDate,
+  String reference,
+  String note,
+});
+
 /// [shade] is an ARGB colour for the swatch, and [pack] a size like "4 L can".
 typedef Product = ({String id, String name, String pack, int price, int shade});
 
@@ -61,8 +68,9 @@ abstract interface class DealerRepository {
   Future<DashboardData> fetchDashboard();
   Future<List<Product>> fetchProducts();
 
-  /// [quantities] maps product ids to quantities.
-  Future<Order> placeOrder(Map<String, int> quantities);
+  /// Submits an order for approval. [quantities] maps product ids to
+  /// quantities.
+  Future<Order> placeOrder(Map<String, int> quantities, OrderDetails details);
 }
 
 /// Return your real implementation here to connect a backend.
@@ -240,7 +248,10 @@ class FakeDealerRepository implements DealerRepository {
   }
 
   @override
-  Future<Order> placeOrder(Map<String, int> quantities) async {
+  Future<Order> placeOrder(
+    Map<String, int> quantities,
+    OrderDetails details,
+  ) async {
     await _request();
     final order = _order(
       _nextOrder,

@@ -1,19 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Centred icon, title and message, with an optional retry button.
+/// Centred icon, title and message, with an optional button.
 class MessageView extends StatelessWidget {
   const MessageView({
     super.key,
     required this.icon,
     required this.title,
     required this.message,
-    this.onRetry,
+    this.onAction,
+    this.actionLabel = 'Try again',
+    this.actionIcon = Icons.refresh,
   });
 
   final IconData icon;
   final String title;
   final String message;
-  final VoidCallback? onRetry;
+  final VoidCallback? onAction;
+  final String actionLabel;
+  final IconData actionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -45,13 +49,13 @@ class MessageView extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            if (onRetry != null) ...[
+            if (onAction != null) ...[
               const SizedBox(height: 24),
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Try again'),
+                onPressed: onAction,
+                icon: Icon(actionIcon),
+                label: Text(actionLabel),
               ),
             ],
           ],

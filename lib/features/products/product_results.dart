@@ -31,7 +31,7 @@ class ProductsLoader extends ConsumerWidget {
               message: offline
                   ? 'Connect to the internet to see products.'
                   : 'Something went wrong. Please try again.',
-              onRetry: () => ref.invalidate(productsProvider),
+              onAction: () => ref.invalidate(productsProvider),
             );
           },
           data: builder,

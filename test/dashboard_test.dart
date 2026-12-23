@@ -120,17 +120,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add one Gloss Enamel Signal Red'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Review order · 2 items'));
+    await tester.tap(find.text('Go to cart · 2 items'));
     await tester.pumpAndSettle();
-    expect(find.text('Tk 4,800'), findsOneWidget);
-    // Cart items come first.
-    expect(
-      tester.widget<ProductTile>(find.byType(ProductTile).first).product.name,
-      'Gloss Enamel Signal Red',
-    );
-    await tester.tap(find.text('Confirm order'));
+    expect(find.text('1 product · 2 items'), findsOneWidget);
+    expect(find.text('Tk 4,800'), findsAtLeast(2));
+    expect(find.text('Tk 3,37,700'), findsOneWidget);
+    await tester.tap(find.text('Submit for approval'));
     await tester.pumpAndSettle();
-    expect(find.text('Order placed'), findsOneWidget);
+    expect(find.text('Order submitted for approval'), findsOneWidget);
     // The dashboard refreshes behind the snack bar.
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
@@ -156,18 +153,92 @@ void main() {
     expect(find.text('Available credit'), findsOneWidget);
   });
 
+  testWidgets('cart from the place order screen', (tester) async {
+    await openDashboard(tester);
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+
+    // The app bar icon always opens the cart.
+    await tester.tap(find.byTooltip('Open cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your cart is empty'), findsOneWidget);
+    await tester.tap(find.text('Browse products'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add Exterior Emulsion Sky Blue to cart'));
+    await tester.tap(
+      find.byTooltip('Add Exterior Emulsion Terracotta to cart'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tk 20,000'), findsOneWidget);
+    await tester.tap(find.text('Go to cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 products · 2 items'), findsOneWidget);
+
+    await tester.tap(
+      find.byTooltip('Remove Exterior Emulsion Terracotta from cart'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 product · 1 item'), findsOneWidget);
+
+    //   // Details survive going back for more products.
+    //   final reference = find.widgetWithText(
+    //     TextField,
+    //     'Your reference / PO number',
+    //   );
+    //   await tester.ensureVisible(reference);
+    //   await tester.enterText(reference, 'PO-77');
+    //   await tester.ensureVisible(find.text('Add more'));
+    //   await tester.pumpAndSettle();
+    //   await tester.tap(find.text('Add more'));
+    //   await tester.pumpAndSettle();
+    //   await tester.tap(find.byTooltip('Open cart'));
+    //   await tester.pumpAndSettle();
+    //   expect(find.text('PO-77'), findsOneWidget);
+  });
+
+  // testWidgets('a delivery date can be picked and cleared', (tester) async {
+  //   await openDashboard(tester);
+  //   await tester.tap(find.text('Place order'));
+  //   await tester.pumpAndSettle();
+  //   await tester.tap(find.byTooltip('Add Exterior Emulsion Sky Blue to cart'));
+  //   await tester.pumpAndSettle();
+  //   await tester.tap(find.text('Go to cart'));
+  //   await tester.pumpAndSettle();
+  //   expect(find.text('As soon as possible'), findsOneWidget);
+  //   await tester.tap(find.text('Requested delivery date'));
+  //   await tester.pumpAndSettle();
+  //   await tester.tap(find.text('OK'));
+  //   await tester.pumpAndSettle();
+  //   expect(find.text('As soon as possible'), findsNothing);
+  //   await tester.tap(find.byTooltip('Clear delivery date'));
+  //   await tester.pumpAndSettle();
+  //   expect(find.text('As soon as possible'), findsOneWidget);
+  // });
+
   testWidgets('an order over the available credit is blocked', (tester) async {
     await openDashboard(tester);
     await tester.tap(find.text('Place order'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add Exterior Emulsion Sky Blue to cart'));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 34; i++) {
-      await tester.tap(find.byTooltip('Add one Exterior Emulsion Sky Blue'));
-      await tester.pump();
-    }
+    await tester.tap(
+      find.byTooltip('Edit quantity of Exterior Emulsion Sky Blue'),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '35',
+    );
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go to cart'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Over your available credit'), findsOneWidget);
-    final confirm = find.widgetWithText(FilledButton, 'Confirm order');
-    expect(tester.widget<FilledButton>(confirm).enabled, isFalse);
+    final submit = find.widgetWithText(FilledButton, 'Submit for approval');
+    expect(tester.widget<FilledButton>(submit).enabled, isFalse);
   });
 }

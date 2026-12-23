@@ -2,14 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
-import '../auth/auth_layout.dart';
-import '../dashboard/dashboard_controller.dart';
-import '../dashboard/dealer_repository.dart';
 import '../products/product_results.dart';
+import '../products/product_search_field.dart';
 import '../products/product_tile.dart';
 import '../products/products_provider.dart';
+import 'cart_screen.dart';
 
-/// Pops with the new [Order] once it has been placed.
+/// Step 1 of an order: pick products. Step 2 is [CartScreen].
 class PlaceOrderScreen extends ConsumerStatefulWidget {
   const PlaceOrderScreen({super.key});
 
@@ -18,130 +17,116 @@ class PlaceOrderScreen extends ConsumerStatefulWidget {
 }
 
 class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
-  /// Listed first. Fixed on opening so rows don't jump while editing.
-  late final Set<String> _initialCart;
-  bool _isSubmitting = false;
+  final _search = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    _initialCart = ref.read(cartProvider).keys.toSet();
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
-  Future<void> _submit() async {
-    setState(() => _isSubmitting = true);
-    String error;
-    try {
-      final order = await ref
-          .read(dealerRepositoryProvider)
-          .placeOrder(ref.read(cartProvider));
-      if (!mounted) return;
-      ref.read(cartProvider.notifier).clear();
-      Navigator.of(context).pop(order);
-      return;
-    } on OrderException catch (e) {
-      error = e.message;
-    } on NoInternetException {
-      error = 'No internet connection. Your order was not placed.';
-    } catch (_) {
-      error = 'Something went wrong. Please try again.';
-    }
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  void _openCart() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const CartScreen(fromProducts: true)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      // Leaving mid-request would hide whether the order went through.
-      canPop: !_isSubmitting,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Place order')),
-        body: ProductsLoader(builder: _form),
-      ),
-    );
-  }
-
-  Widget _form(List<Product> products) {
+    final lines = ref.watch(cartLinesProvider);
+    final itemCount = ref.watch(cartItemCountProvider);
+    final query = _search.text.trim();
     final theme = Theme.of(context);
-    final cart = ref.watch(cartProvider);
-    final credit = ref.watch(
-      dashboardProvider.select((s) => s.data?.availableCredit),
-    );
-    final total = products.fold(
-      0,
-      (sum, p) => sum + p.price * (cart[p.id] ?? 0),
-    );
-    final overCredit = credit != null && total > credit;
-    final sorted = [
-      ...products.where((p) => _initialCart.contains(p.id)),
-      ...products.where((p) => !_initialCart.contains(p.id)),
-    ];
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: sorted.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) =>
-                    ProductTile(sorted[i], enabled: !_isSubmitting),
-              ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Place order'),
+        actions: [
+          IconButton(
+            tooltip: 'Open cart',
+            onPressed: _openCart,
+            icon: Badge.count(
+              count: itemCount,
+              isLabelVisible: itemCount > 0,
+              child: const Icon(Icons.shopping_cart_outlined),
             ),
-            const Divider(height: 1),
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Total',
-                          style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: ProductSearchField(
+                  controller: _search,
+                  onChanged: () => setState(() {}),
+                  onClear: () => setState(_search.clear),
+                ),
+              ),
+              Expanded(
+                child: query.isNotEmpty
+                    ? ProductResults(query)
+                    : ProductsLoader(
+                        builder: (products) => ListView.separated(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: products.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, i) => ProductTile(products[i]),
                         ),
                       ),
-                      Text(
-                        formatMoney(total),
-                        style: theme.textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
-                  if (credit != null) ...[
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        overCredit
-                            ? 'Over your available credit of '
-                                  '${formatMoney(credit)}'
-                            : 'Available credit: ${formatMoney(credit)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: overCredit
-                              ? theme.colorScheme.error
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  LoadingButton(
-                    label: 'Confirm order',
-                    isLoading: _isSubmitting,
-                    onPressed: total == 0 || overCredit ? null : _submit,
-                  ),
-                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+      bottomNavigationBar: lines.isEmpty
+          ? null
+          : Material(
+              color: theme.colorScheme.surfaceContainer,
+              child: SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 688),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                plural(itemCount, 'item'),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              Text(
+                                formatMoney(lines.total),
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 52),
+                          ),
+                          onPressed: _openCart,
+                          icon: const Icon(Icons.shopping_cart_checkout),
+                          label: const Text('Go to cart'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
