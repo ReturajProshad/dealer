@@ -1,30 +1,71 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dealer/main.dart';
 
+Future<void> openOtp(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(360, 740);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+  await tester.enterText(find.byType(TextFormField), '01712345678');
+  await tester.tap(find.text('Send OTP'));
+  await tester.pumpAndSettle();
+  expect(find.text('Verify your number'), findsOneWidget);
+}
+
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('rejects an invalid phone number', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    await tester.enterText(find.byType(TextFormField), '123');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid mobile number'), findsOneWidget);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('correct code opens the dashboard, then log out', (tester) async {
+    await openOtp(tester);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pumpAndSettle();
+    expect(find.text('Signed in as 01712345678'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dealer login'), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('wrong code shows an error and clears the input', (tester) async {
+    await openOtp(tester);
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tester.enterText(find.byType(TextField), '000000');
+      await tester.pumpAndSettle();
+      expect(find.text('Incorrect code. Please try again.'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    }
+  });
+
+  testWidgets('resend unlocks after the countdown', (tester) async {
+    await openOtp(tester);
+    expect(find.text('Resend code'), findsNothing);
+    for (var i = 0; i < 31; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.tap(find.text('Resend code'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Resend code in'), findsOneWidget);
+  });
+
+  testWidgets('back returns to the login screen with the number kept', (
+    tester,
+  ) async {
+    await openOtp(tester);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('01712345678'), findsOneWidget);
+    expect(find.text('Send OTP'), findsOneWidget);
   });
 }
