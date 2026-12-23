@@ -16,7 +16,7 @@ class DealerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(title: 'Dealer', debugShowCheckedModeBanner: false, theme: _theme(Brightness.light), darkTheme: _theme(Brightness.dark), home: const AuthGate());
+    return MaterialApp(title: 'Returaj', debugShowCheckedModeBanner: false, theme: _theme(Brightness.light), darkTheme: _theme(Brightness.dark), home: const AuthGate());
   }
 
   ThemeData _theme(Brightness brightness) => ThemeData(

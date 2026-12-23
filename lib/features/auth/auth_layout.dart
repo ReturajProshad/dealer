@@ -9,6 +9,7 @@ class AuthLayout extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.onBack,
+    this.top,
     this.bottom,
   });
 
@@ -17,6 +18,9 @@ class AuthLayout extends StatelessWidget {
   final String subtitle;
   final List<Widget> children;
   final VoidCallback? onBack;
+
+  /// Pinned to the top of the screen.
+  final Widget? top;
 
   /// Pinned to the bottom of the screen.
   final Widget? bottom;
@@ -36,44 +40,51 @@ class AuthLayout extends StatelessWidget {
               child: Center(heightFactor: 1, child: bottom),
             ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: CircleAvatar(
-                      radius: 36,
-                      backgroundColor: colors.primaryContainer,
-                      foregroundColor: colors.onPrimaryContainer,
-                      child: Icon(icon, size: 36),
+        child: Column(
+          children: [
+            ?top,
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: CircleAvatar(
+                            radius: 36,
+                            backgroundColor: colors.primaryContainer,
+                            foregroundColor: colors.onPrimaryContainer,
+                            child: Icon(icon, size: 36),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          subtitle,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        ...children,
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  ...children,
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

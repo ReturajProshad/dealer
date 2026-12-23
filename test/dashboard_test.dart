@@ -113,6 +113,8 @@ void main() {
 
   testWidgets('search, add to cart and order', (tester) async {
     await openDashboard(tester);
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'signal red');
     await tester.pumpAndSettle();
     expect(find.byType(ProductTile), findsOneWidget);
@@ -120,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add one Gloss Enamel Signal Red'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Go to cart · 2 items'));
+    await tester.tap(find.text('Go to cart'));
     await tester.pumpAndSettle();
     expect(find.text('1 product · 2 items'), findsOneWidget);
     expect(find.text('Tk 4,800'), findsAtLeast(2));
@@ -139,6 +141,8 @@ void main() {
 
   testWidgets('a misspelled search shows similar products', (tester) async {
     await openDashboard(tester);
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'primar');
     await tester.pumpAndSettle();
     expect(find.textContaining('Showing similar products'), findsOneWidget);
@@ -150,7 +154,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    expect(find.text('Available credit'), findsOneWidget);
+    expect(find.byType(ProductTile), findsAtLeast(2));
   });
 
   testWidgets('cart from the place order screen', (tester) async {

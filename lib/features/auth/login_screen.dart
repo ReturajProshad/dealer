@@ -76,6 +76,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       icon: Icons.format_paint_outlined,
       title: 'Dealer login',
       subtitle: 'Log in to receive a one-time code on your mobile.',
+      top: const _AppName(),
       bottom: TextButton(
         onPressed: auth.isLoading ? null : _register,
         child: const Text('Not registered? Register here'),
@@ -156,6 +157,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _AppName extends StatelessWidget {
+  const _AppName();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+      child: Column(
+        children: [
+          Text(
+            'Nerolac',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            'by Returaj Proshad Shornocar',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

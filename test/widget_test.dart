@@ -45,6 +45,7 @@ Future<void> openOtp(WidgetTester tester) async {
 void main() {
   testWidgets('requires a valid mobile number', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DealerApp()));
+    expect(find.text('by Returaj Proshad Shornocar'), findsOneWidget);
     await tester.enterText(field('Mobile number'), '123');
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
